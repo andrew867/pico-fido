@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Local / CI helper: Release UF2 with ENABLE_EDDSA=ON, default 2e8a:10fe.
-# Usage: PICO_SDK_PATH=/path/to/pico-sdk ./workflows/build-eddsa-uf2.sh [pico|pico_w]
+# Usage: PICO_SDK_PATH=/path/to/pico-sdk ./workflows/build-eddsa-uf2.sh [pico]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,9 +14,9 @@ if [[ -z "${PICO_SDK_PATH:-}" ]]; then
 fi
 
 case "${BOARD}" in
-  pico|pico_w) ;;
+  pico) ;;
   *)
-    echo "Unsupported board '${BOARD}' (use pico or pico_w)" >&2
+    echo "Unsupported board '${BOARD}' (CI ships pico only; pico_w hits upstream CYW43 LED build break)" >&2
     exit 1
     ;;
 esac

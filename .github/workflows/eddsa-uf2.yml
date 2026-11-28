@@ -26,10 +26,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Generic RP2040 targets. USB-C Waveshare-style / clone boards usually
-        # flash the `pico` UF2 (same RP2040 + 2MB layout). LED GPIO may differ
-        # (e.g. WS2812 on GPIO 16 vs Pico GPIO 25) — HID/FIDO still works.
-        board: [pico, pico_w]
+        # Generic RP2040 `pico` UF2 — correct for Waveshare-style / USB-C clones
+        # (same chip + 2MB layout). LED GPIO may differ (e.g. WS2812 on GPIO 16
+        # vs stock Pico GPIO 25); HID/FIDO still works. Upstream release script
+        # also ships `pico` (not pico_w); pico_w currently fails in pico-keys-sdk
+        # LED init (PHY_LED_DRIVER_CYW43 / include-order) so it is omitted here.
+        board: [pico]
     env:
       PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk
       PICO_SDK_TAG: "2.3.1"
