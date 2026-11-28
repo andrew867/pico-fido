@@ -1,3 +1,5 @@
+> **andrew867 fork note:** GitHub Actions builds Release UF2s with `ENABLE_EDDSA=ON` for `pico` / `pico_w`, keeping USB identity `2e8a:10fe`. See [docs/eddsa-ci-flash.md](docs/eddsa-ci-flash.md) for artifact download and BOOTSEL flashing. Do not use `VIDPID=Yubikey*`.
+
 # Pico FIDO
 This project transforms your Raspberry Pi Pico or ESP32 microcontroller into an integrated FIDO Passkey, functioning like a standard USB Passkey for authentication.
 
