@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   build-uf2:
-    name: UF2 (${{ matrix.board }})
+    name: UF2 (${{ matrix.profile }})
     runs-on: ubuntu-22.04
     permissions:
       contents: read
@@ -31,7 +31,13 @@ jobs:
         # vs stock Pico GPIO 25); HID/FIDO still works. Upstream release script
         # also ships `pico` (not pico_w); pico_w currently fails in pico-keys-sdk
         # LED init (PHY_LED_DRIVER_CYW43 / include-order) so it is omitted here.
-        board: [pico]
+        include:
+          - board: pico
+            profile: pico
+            oath: 'OFF'
+          - board: pico
+            profile: pico-ccid
+            oath: 'ON'
     env:
       PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk
       PICO_SDK_TAG: "2.3.1"
@@ -71,7 +77,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DPICO_BOARD=${{ matrix.board }} \
             -DENABLE_EDDSA=ON \
-            -DENABLE_OATH_APP=OFF \
+            -DENABLE_OATH_APP=${{ matrix.oath }} \
             -DENABLE_OTP_APP=OFF \
             -DPICO_SDK_PATH="${PICO_SDK_PATH}"
           # Guard: never spoof a foreign vendor identity
@@ -93,13 +99,13 @@ jobs:
         run: |
           set -euo pipefail
           short_sha="$(echo "${GITHUB_SHA}" | cut -c1-7)"
-          out="pico_fido_${{ matrix.board }}-eddsa-${short_sha}.uf2"
+          out="pico_fido_${{ matrix.profile }}-eddsa-${short_sha}.uf2"
           src="build/pico_fido.uf2"
           test -f "$src"
           mkdir -p dist
           cp -v "$src" "dist/${out}"
           # Stable name for convenience downloads
-          cp -v "$src" "dist/pico_fido_${{ matrix.board }}-eddsa.uf2"
+          cp -v "$src" "dist/pico_fido_${{ matrix.profile }}-eddsa.uf2"
           ls -la dist
           echo "artifact_dir=dist" >> "$GITHUB_OUTPUT"
           echo "primary=${out}" >> "$GITHUB_OUTPUT"
@@ -107,7 +113,7 @@ jobs:
       - name: Upload UF2 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: pico-fido-${{ matrix.board }}-eddsa-uf2
+          name: pico-fido-${{ matrix.profile }}-eddsa-uf2
           path: dist/*.uf2
           if-no-files-found: error
           retention-days: 30
