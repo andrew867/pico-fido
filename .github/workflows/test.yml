@@ -51,9 +51,14 @@ jobs:
     - name: Validate Vault test secrets
       if: github.event_name != 'pull_request'
       env:
+        IS_FORK: ${{ github.event.repository.fork }}
         PICO_FIDO_VAULT_ENROLLMENT_JSON: ${{ secrets.PICO_FIDO_VAULT_ENROLLMENT_JSON }}
         PICO_FIDO_VAULT_PASSPHRASE: ${{ secrets.PICO_FIDO_VAULT_PASSPHRASE }}
       run: |
+        if [ "$IS_FORK" = "true" ] && [ -z "$PICO_FIDO_VAULT_ENROLLMENT_JSON" ] && [ -z "$PICO_FIDO_VAULT_PASSPHRASE" ]; then
+          echo "::notice::This fork has no Vault fixture. The fixture-dependent cases will skip."
+          exit 0
+        fi
         test -n "$PICO_FIDO_VAULT_ENROLLMENT_JSON" || { echo "PICO_FIDO_VAULT_ENROLLMENT_JSON is required." >&2; exit 1; }
         test -n "$PICO_FIDO_VAULT_PASSPHRASE" || { echo "PICO_FIDO_VAULT_PASSPHRASE is required." >&2; exit 1; }
     - name: Start emulation and test

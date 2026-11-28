@@ -3,7 +3,7 @@
 This fork’s GitHub Actions workflow [`.github/workflows/eddsa-uf2.yml`](../.github/workflows/eddsa-uf2.yml) builds **Release** firmware with:
 
 - `ENABLE_EDDSA=ON` (Ed25519 / EdDSA algorithms advertised to WebAuthn RPs)
-- `ENABLE_OATH_APP=OFF`, `ENABLE_OTP_APP=OFF` (FIDO-focused image)
+- Both builds use `ENABLE_OTP_APP=OFF`. The `pico` profile uses `ENABLE_OATH_APP=OFF`. The `pico-ccid` profile uses `ENABLE_OATH_APP=ON`, which enables CCID and WebCCID in the firmware build.
 - Default PicoKeys USB identity **`2e8a:10fe`** (no YubiKey / Nitro VID/PID spoofing)
 - Board: **`pico`** (generic RP2040; same target upstream ships for clones)
 
@@ -14,6 +14,7 @@ Use the **`pico`** artifact for Waveshare-style / generic **RP2040 USB-C** clone
 | Artifact name | Board cmake | Use when |
 | --- | --- | --- |
 | `pico-fido-pico-eddsa-uf2` → `pico_fido_pico-eddsa.uf2` | `pico` | Generic Pico / USB-C clones (Andrew’s board) |
+| `pico-fido-pico-ccid-eddsa-uf2` | `pico` | Same RP2040 target with the smart-card management interfaces |
 
 `pico_w` is **not** built here: pico-keys-sdk currently errors on `PHY_LED_DRIVER_CYW43` for that board, and Andrew’s clone does not need the Pico W Wi-Fi LED path.
 
@@ -72,3 +73,5 @@ cmake --build build --parallel
 ```
 
 Do **not** pass `VIDPID=Yubikey5` (or any foreign vendor VID/PID).
+
+For the CCID profile, use `./workflows/build-eddsa-uf2.sh pico-ccid` with `PICO_SDK_PATH` set.
