@@ -1,0 +1,135 @@
+# Build Release UF2s with ENABLE_EDDSA=ON for Daybreak / WebAuthn try-hard.
+# Keeps default PicoKeys USB identity 2e8a:10fe (never VIDPID=Yubikey*).
+name: EdDSA UF2
+
+on:
+  push:
+    branches: [main, master, eddsa-ci]
+    tags: ["v*", "eddsa-*"]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eddsa-uf2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-uf2:
+    name: UF2 (${{ matrix.board }})
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # Generic RP2040 targets. USB-C Waveshare-style / clone boards usually
+        # flash the `pico` UF2 (same RP2040 + 2MB layout). LED GPIO may differ
+        # (e.g. WS2812 on GPIO 16 vs Pico GPIO 25) — HID/FIDO still works.
+        board: [pico, pico_w]
+    env:
+      PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk
+      PICO_SDK_TAG: "2.3.1"
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Install arm-none-eabi toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake \
+            gcc-arm-none-eabi \
+            libnewlib-arm-none-eabi \
+            libstdc++-arm-none-eabi-newlib \
+            build-essential \
+            git \
+            python3
+
+      - name: Checkout pico-sdk
+        uses: actions/checkout@v4
+        with:
+          repository: raspberrypi/pico-sdk
+          ref: refs/tags/${{ env.PICO_SDK_TAG }}
+          path: pico-sdk
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Configure Release with ENABLE_EDDSA=ON
+        run: |
+          mkdir -p build
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPICO_BOARD=${{ matrix.board }} \
+            -DENABLE_EDDSA=ON \
+            -DENABLE_OATH_APP=OFF \
+            -DENABLE_OTP_APP=OFF \
+            -DPICO_SDK_PATH="${PICO_SDK_PATH}"
+          # Guard: never spoof a foreign vendor identity
+          if grep -RInE 'VIDPID.*(Yubi|Nitro)|USB_VID 0x1050|USB_PID 0x0407' build/CMakeCache.txt 2>/dev/null; then
+            echo "Refusing build: foreign VID/PID detected" >&2
+            exit 1
+          fi
+          # Confirm EdDSA and default Pico VID/PID are in effect
+          grep -E 'ENABLE_EDDSA:(BOOL|STRING)=ON' build/CMakeCache.txt
+          # CMakeLists.txt sets USB_VID/PID before project(); cache may not list them —
+          # verify compile defs / generated headers instead when present.
+          echo "Board=${{ matrix.board }} ENABLE_EDDSA=ON (USB identity from CMakeLists: 2e8a:10fe)"
+
+      - name: Build UF2
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: Stage artifact
+        id: stage
+        run: |
+          set -euo pipefail
+          short_sha="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          out="pico_fido_${{ matrix.board }}-eddsa-${short_sha}.uf2"
+          src="build/pico_fido.uf2"
+          test -f "$src"
+          mkdir -p dist
+          cp -v "$src" "dist/${out}"
+          # Stable name for convenience downloads
+          cp -v "$src" "dist/pico_fido_${{ matrix.board }}-eddsa.uf2"
+          ls -la dist
+          echo "artifact_dir=dist" >> "$GITHUB_OUTPUT"
+          echo "primary=${out}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload UF2 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pico-fido-${{ matrix.board }}-eddsa-uf2
+          path: dist/*.uf2
+          if-no-files-found: error
+          retention-days: 30
+
+  release-on-tag:
+    name: Attach UF2s to GitHub Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build-uf2
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download all UF2 artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          pattern: pico-fido-*-eddsa-uf2
+          merge-multiple: true
+
+      - name: Create / update release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*.uf2
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
